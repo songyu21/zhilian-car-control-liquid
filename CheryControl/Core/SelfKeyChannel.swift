@@ -2257,6 +2257,42 @@ final class SelfKeyChannel: NSObject, ObservableObject {
         }
     }
 
+    /// 手表遥控（方案一）：手表 → iPhone → 这里走蓝牙，车端收到的仍是同一把钥匙的指令。
+    /// 手机端没在连接时先把常驻拉起来（钥匙已配置才会成功），再等会话建立，最多 `linkTimeout` 秒。
+    func sendVehicleCommandFromWatch(unlock: Bool, vin: String, metadata: VehicleBLEMetadata? = nil, linkTimeout: Double = 20) async -> (ok: Bool, message: String) {
+        let verb = unlock ? "解锁" : "上锁"
+        guard KeyAccessGate.unlocked(vin: vin) else {
+            return (false, "手机尚未配置本车蓝牙钥匙，请先在 iPhone 的「钥匙管理」完成配置。")
+        }
+        if !daemonRunning, !running {
+            guard let name = try? SelfPairingConfigurationStore.expectedName(vin: vin, metadata: metadata) else {
+                return (false, "手机缺少本车蓝牙连接资料，请先在 iPhone 连接一次。")
+            }
+            log("· 手表请求\(verb)，先拉起蓝牙常驻")
+            startDaemon(expectedName: name, vin: vin)
+        }
+        let deadline = Date().addingTimeInterval(linkTimeout)
+        while !(sessionEstablished && running), Date() < deadline {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
+        guard sessionEstablished, running else {
+            return (false, needsPairing ? "手机需要先完成蓝牙配对，请在 iPhone 处理。" : "手机没有连上车辆，请确认手机在身边、车辆在附近后重试。")
+        }
+        guard let cracker else { return (false, "会话密钥未就绪，请稍后重试。") }
+        let plain = unlock ? Data([0x01, 0x03, 0x01, 0x01, 0x01]) : Data([0x01, 0x03, 0x01, 0x01, 0x00])
+        do {
+            let sealed = try cracker.seal(plain)
+            try await send(DKFrame.encode(type: 0x04, cmd: 0xa1, messageId: 0x0010, payload: sealed))
+            log("→ 手表\(verb)指令已发")
+            if await awaitFrame(timeout: 6, matching: { $0.type == 0x90 }) != nil {
+                return (true, "车辆已应答\(verb)指令。")
+            }
+            return (true, "\(verb)指令已发出，车辆 6 秒内未应答，请看实车。")
+        } catch {
+            return (false, "指令发送失败：" + ((error as? LocalizedError)?.errorDescription ?? String(describing: error)))
+        }
+    }
+
     // MARK: 收帧
 
     private func awaitFrame(timeout: Double, matching: @escaping (DKFrame) -> Bool) async -> DKFrame? {

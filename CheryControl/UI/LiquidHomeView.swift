@@ -132,7 +132,7 @@ struct VehicleTabPage: View {
     @ObservedObject private var channel = SelfKeyChannel.shared
     @StateObject private var location = PlateLocationProvider.shared
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("vehicle.plate") private var plate = "粤B·D88K6"
+    @AppStorage("vehicle.plate") private var plate = "粤B·00000"
     @AppStorage("vehicle.customName") private var customName = ""
     @State private var toast: String?
     @State private var route: LiquidRoute?
@@ -192,6 +192,26 @@ struct VehicleTabPage: View {
         channel.restoreDaemonIfEnabled(vin: vin, metadata: metadata)
     }
 
+    /// 右上角蓝牙：没连接就一键开启「自动连接」（走近自动解锁、走远自动上锁，之后打开 App 自动恢复）；
+    /// 已连接/正在找车时再点一下才断开。钥匙资料没配好时仍进入钥匙页处理。
+    private func toggleBluetooth() {
+        let vin = (model.selected?.vin ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if channel.daemonRunning || channel.running {
+            channel.stopDaemon(); channel.stop()
+            toastMessage("已断开蓝牙钥匙")
+            return
+        }
+        guard !vin.isEmpty, KeyAccessGate.unlocked(vin: vin) else {
+            route = .key; toastMessage("请先完成蓝牙钥匙配置"); return
+        }
+        guard let name = try? SelfPairingConfigurationStore.expectedName(vin: vin, metadata: model.selected?.bleMetadata) else {
+            route = .key; toastMessage("缺少连接资料，请先连接一次"); return
+        }
+        if channel.needsPairing { route = .key; toastMessage("需要先完成蓝牙配对"); return }
+        channel.startDaemon(expectedName: name, vin: vin)
+        toastMessage(channel.daemonRunning ? "已开启自动连接 · 靠近解锁 / 远离上锁" : "自动连接启动失败，请进钥匙页检查")
+    }
+
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
@@ -200,7 +220,7 @@ struct VehicleTabPage: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Button { route = .key } label: {
+            Button { toggleBluetooth() } label: {
                 ZStack {
                     Circle().fill(.ultraThinMaterial).frame(width: 44, height: 44)
                         .overlay(Circle().strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
@@ -444,7 +464,7 @@ struct VehicleMapView: View {
 struct MineTabPage: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var channel = SelfKeyChannel.shared
-    @AppStorage("vehicle.plate") private var plate = "粤B·D88K6"
+    @AppStorage("vehicle.plate") private var plate = "粤B·00000"
     @AppStorage("vehicle.customName") private var customName = ""
     @AppStorage("chery.colorScheme") private var colorScheme = "system"
     @State private var route: LiquidRoute?
@@ -481,7 +501,7 @@ struct MineTabPage: View {
             )
         }
         .alert("车牌号码", isPresented: $editingPlate) {
-            TextField("如 粤B·D88K6", text: $draft)
+            TextField("如 粤B·00000", text: $draft)
             Button("保存") {
                 let value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !value.isEmpty { plate = value }
@@ -586,10 +606,16 @@ struct AppearanceView: View {
 }
 
 struct SettingsView: View {
+    @EnvironmentObject private var model: AppModel
     @AppStorage("chery.colorScheme") private var colorScheme = "system"
     @State private var classic = false
     var body: some View {
         List {
+            Section("Apple Watch") {
+                NavigationLink { WatchSettingsView() } label: {
+                    Label("手表快捷按钮与同步", systemImage: "applewatch")
+                }
+            }
             Section("外观") {
                 Picker("外观", selection: $colorScheme) {
                     Text("浅色").tag("light"); Text("深色").tag("dark"); Text("跟随系统").tag("system")

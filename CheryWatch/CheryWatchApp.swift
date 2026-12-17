@@ -69,6 +69,14 @@ struct WatchHomeView: View {
             }
     }
 
+    // 车图以普通资源文件随包分发（不走 Assets.xcassets，避免本机缺少 watchOS 模拟器运行时时 actool 编译失败）
+    private var studioCarImage: Image {
+        if let url = Bundle.main.url(forResource: "StudioSUV", withExtension: "jpg"),
+           let image = UIImage(contentsOfFile: url.path) {
+            return Image(uiImage: image)
+        }
+        return Image(systemName: "car.fill")
+    }
     private var overviewLayout: AnyLayout {
         textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .center, spacing: 6))
     }
@@ -88,7 +96,7 @@ struct WatchHomeView: View {
             VStack(spacing: 8) {
                 // Studio SUV Stage with Lock Status Badge
                 ZStack(alignment: .topTrailing) {
-                    Image("StudioSUV")
+                    studioCarImage
                         .resizable()
                         .scaledToFit()
                         .frame(maxHeight: 74)

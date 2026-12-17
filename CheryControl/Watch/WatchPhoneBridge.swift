@@ -4,8 +4,11 @@ import WatchConnectivity
 @MainActor
 final class WatchPhoneBridge: NSObject, WCSessionDelegate {
     static let shared = WatchPhoneBridge()
+    static let bleUnlock = "bleUnlock", bleLock = "bleLock"
+    static var bleActions: [String] { [bleUnlock, bleLock] }
     private var state: WatchVehicleState?
     private var processing = false
+    private func bleKeyReady(_ car: Vehicle) -> Bool { !car.vin.isEmpty && KeyAccessGate.unlocked(vin: car.vin) }
     private let journal = WatchCommandJournal(url: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("WatchCommands/requests.json"))
     override private init() {
         super.init()
@@ -25,9 +28,17 @@ final class WatchPhoneBridge: NSObject, WCSessionDelegate {
             if car.isPureElectric || s.hasElectricEnergy { details += ["电量 \(s.batteryPercent)%", "纯电续航 \(evRange) km"] }
             details += s.closureReadings.filter { $0.kind != .window }.map { $0.title + "：" + $0.label }
             details += s.tyres.map { $0.title + "胎压 " + $0.pressureText(unit: .kPa) + " kPa" }
-            let buttons = WatchSettingsStore().actions.filter { ControlLibrary.allows("basic:" + $0.rawValue, vehicle: car) }
+            var buttons = WatchSettingsStore().actions.filter { ControlLibrary.allows("basic:" + $0.rawValue, vehicle: car) }
                 .map { WatchButton(id: $0.rawValue, title: $0.title, icon: $0.icon) }
+            // 方案一：蓝牙钥匙按钮固定排在云端按钮前面，走手机 SelfKeyChannel，不经过云端。
+            if bleKeyReady(car) {
+                buttons.insert(contentsOf: [WatchButton(id: Self.bleUnlock, title: "蓝牙解锁", icon: "lock.open"),
+                                            WatchButton(id: Self.bleLock, title: "蓝牙上锁", icon: "lock.fill")], at: 0)
+            }
             var notice = "空调 \(model.airTemperature)℃ · \(model.airMinutes)分钟"
+            if bleKeyReady(car) {
+                notice = (SelfKeyChannel.shared.running && SelfKeyChannel.shared.sessionEstablished ? "蓝牙钥匙已连接 · " : "蓝牙钥匙待连接 · ") + notice
+            }
             if car.isSTSP { notice = "STSP 不设置运行时长，请自行确认关闭。" }
             if let age = s.freshnessNotice { notice += "\n" + age }
             state = WatchVehicleState(vehicleID: car.controlID, name: car.name, suffix: car.shortVIN, reportTime: s.updatedAt,
@@ -62,6 +73,19 @@ final class WatchPhoneBridge: NSObject, WCSessionDelegate {
             } catch { return response("failure", error.localizedDescription) }
         }
         if request.kind == "sync" { publish(model: model); return response("ready", state == nil ? "请在 iPhone 登录并选择车辆" : configuration(model)) }
+        // 方案一：蓝牙钥匙指令不经过云端，直接走手机 SelfKeyChannel。
+        if request.kind == "command", let raw = request.action, Self.bleActions.contains(raw) {
+            guard request.permitsCommand(now: Date(), vehicleID: model.selected?.controlID ?? "", configuration: configuration(model),
+                                         actions: Self.bleActions + WatchSettingsStore().actions.map(\.rawValue)),
+                  request.configuration == configuration(model), let car = model.selected, car.controlID == request.vehicleID else {
+                return response("failure", "车辆或参数已变化，请同步后重新确认。")
+            }
+            do { try save(request, response("pending", "蓝牙指令处理中。")) }
+            catch { return response("failure", "手机无法保存指令记录，本次没有提交。") }
+            let result = await SelfKeyChannel.shared.sendVehicleCommandFromWatch(unlock: raw == Self.bleUnlock, vin: car.vin, metadata: car.bleMetadata)
+            let reply = response(result.ok ? "success" : "failure", result.message)
+            try? save(request, reply); return reply
+        }
         if request.kind == "receipt" {
             guard let previous = records[request.id.uuidString], previous.request.vehicleID == request.vehicleID else {
                 return response("pending", "手机没有此请求的记录。请在手机核实车辆与回执，勿重复发送。")
