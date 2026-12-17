@@ -1,0 +1,1 @@
+{"private":true,"type":"module","scripts":{"test":"node contract.mjs"},"devDependencies":{"typescript":"5.8.3"}}

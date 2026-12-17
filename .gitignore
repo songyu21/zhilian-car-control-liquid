@@ -1,0 +1,54 @@
+.DS_Store
+.build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.swiftpm/
+android/.gradle/
+android/**/build/
+android/local.properties
+sdk/chery-vehicle-sdk/android/.gradle/
+sdk/chery-vehicle-sdk/android/build/
+node_modules/
+harmony/.hvigor/
+harmony/oh_modules/
+harmony/entry/oh_modules/
+harmony/entry/build/
+harmony/local.properties
+harmony/.idea/
+*.p12
+*.p7b
+*.cer
+
+android/.kotlin/
+
+# Private Android signing material
+*.jks
+*.keystore
+*.p12
+**/signing.properties
+
+# Local build outputs and development caches
+dist/
+.hvigor/
+.CheryPersonal-*.xcodeproj/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.env.*
+!.env.example
+*.pem
+*.mobileprovision
+
+# Private supporter records and local administrative state
+ops/supporter-board/data/
+*.sqlite-wal
+*.sqlite-shm
+
+# Xcode command-line index caches
+**/-Xcc/
+
+.dk-secrets/
+ops/.dk-profile-secrets.json
+ops/backup/

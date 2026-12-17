@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "vin": "REPLACE_WITH_YOUR_VIN",
+  "blePrefix": "CHR",
+  "bleSuffix": "REPLACE_WITH_12_HEX",
+  "rssiThreshold": -78,
+  "statusOffset": 8,
+  "statusLength": 4,
+  "appId": "",
+  "companyId": "",
+  "apiBase": "",
+  "apiPath": "",
+  "model": null,
+  "keyId": null,
+  "rawBLEIdentifier": null,
+  "pairCodeType": null,
+  "bleNameType": null,
+  "dkFingerprint": null,
+  "dkParamKey": null,
+  "exp": 4102444800
+}

@@ -1,0 +1,10 @@
+{
+  "domain": "chery_control",
+  "name": "智联车控",
+  "version": "0.1.0",
+  "config_flow": true,
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "requirements": [],
+  "documentation": "https://github.com/q10283245/chery-vehicle-sdk"
+}

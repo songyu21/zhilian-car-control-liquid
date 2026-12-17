@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<style>html,body,#map{width:100%;height:100%;margin:0;background:#1c2524}#message{position:absolute;left:16px;right:16px;top:16px;z-index:10;background:#17231fe8;color:#eff8f2;font:14px sans-serif;padding:12px;border-radius:10px;pointer-events:none}.vehicle{width:38px;height:38px;border:2px solid #9fe4b2;border-radius:50%;background:#1d3025;display:grid;place-items:center;box-shadow:0 2px 6px #0005}.vehicle svg{width:25px;height:25px;fill:#9fe4b2}</style></head>
+<body><div id="map"></div><div id="message" role="status">正在加载高德地图…</div>
+<script>
+(function(){'use strict';
+const config=/*CHERY_CONFIG*/{};
+const state={ready:false,error:'',token:'',latitude:null,longitude:null};
+let map=null,marker=null,pending=null,sequence=0;
+const message=document.getElementById('message');
+function fail(code){state.error=code;state.latitude=null;state.longitude=null;if(marker){marker.setMap(null);marker=null;}message.hidden=false;message.textContent='地图暂时无法加载，请检查网络后重试。';}
+function valid(p){return p && Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180&&(p.latitude!==0||p.longitude!==0)&&typeof p.token==='string'&&p.token.length<=80&&['UNKNOWN','GCJ02','WGS84','BD09'].includes(p.system);}
+function clear(){sequence++;pending=null;state.token='';state.latitude=null;state.longitude=null;if(marker){marker.setMap(null);marker=null;}}
+function render(p){
+ const run=++sequence;state.token=p.token;state.latitude=null;state.longitude=null;
+ if(marker){marker.setMap(null);marker=null;}
+ const finish=function(lng,lat){
+  if(run!==sequence||!pending||pending.token!==p.token)return;
+  if(!Number.isFinite(lng)||!Number.isFinite(lat)||Math.abs(lat)>90||Math.abs(lng)>180||(lat===0&&lng===0)){fail('conversion');return;}
+  const icon='<div class="vehicle"><svg viewBox="0 0 24 24"><path d="M5 5h14l2 6v8h-3v-2H6v2H3v-8zm1.4 2L5 11h14l-1.4-4zM6 12.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm12 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg></div>';
+  marker=new AMap.Marker({position:[lng,lat],content:icon,anchor:'center',title:p.system==='UNKNOWN'?'车辆位置 · 坐标未校准':'车辆位置'});map.add(marker);map.setZoomAndCenter(16,[lng,lat]);state.longitude=lng;state.latitude=lat;
+  message.hidden=p.system!=='UNKNOWN';message.textContent='坐标类型未注明，位置可能存在偏移。';
+ };
+ if(p.system==='GCJ02'||p.system==='UNKNOWN')finish(p.longitude,p.latitude);
+ else {let finished=false;const timer=setTimeout(function(){if(!finished&&run===sequence)fail('conversion');},15000);
+  AMap.convertFrom([p.longitude,p.latitude],p.system==='WGS84'?'gps':'baidu',function(status,result){finished=true;clearTimeout(timer);if(run!==sequence)return;if(status==='complete'&&result&&result.locations&&result.locations[0]){const q=result.locations[0];finish(q.getLng(),q.getLat());}else fail('conversion');});}
+}
+window.cheryMap=Object.freeze({
+ status:function(){return JSON.stringify(state);},
+ clear:clear,
+ setPoint:function(p){clear();if(!valid(p)){fail('point');return;}pending=p;state.token=p.token;if(state.ready&&!state.error)render(p);},
+ recenter:function(){if(map&&Number.isFinite(state.latitude)&&Number.isFinite(state.longitude))map.setZoomAndCenter(16,[state.longitude,state.latitude]);}
+});
+window.addEventListener('pagehide',function(){clear();if(map){map.destroy();map=null;}});
+if(!config.key||!config.serviceHost){fail('configuration');return;}
+window._AMapSecurityConfig={serviceHost:config.serviceHost};
+const sdk=document.createElement('script');sdk.src='https://webapi.amap.com/maps?v=2.0&key='+encodeURIComponent(config.key);sdk.onerror=function(){fail('sdk-load');};
+sdk.onload=function(){try{
+ if(!window.AMap){fail('sdk-load');return;}
+ map=new AMap.Map('map',{zoom:4,center:[105,35],viewMode:'2D',rotateEnable:false,pitchEnable:false});
+ map.on('complete',function(){state.ready=true;message.hidden=true;if(pending)render(pending);});
+ AMap.plugin('AMap.Scale',function(){if(map)map.addControl(new AMap.Scale());});
+}catch(e){fail('map-load');}};document.head.appendChild(sdk);
+})();
+</script></body></html>

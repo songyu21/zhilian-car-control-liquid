@@ -1,0 +1,7 @@
+{
+  "name": "entry",
+  "version": "0.4.3",
+  "dependencies": {
+    "@q10283245/chery-vehicle-sdk": "file:../../sdk/chery-vehicle-sdk/harmony/chery"
+  }
+}

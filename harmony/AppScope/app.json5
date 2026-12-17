@@ -1,0 +1,10 @@
+{
+  "app": {
+    "bundleName": "io.github.cherycontrol",
+    "vendor": "chery-control",
+    "versionCode": 9,
+    "versionName": "0.4.3",
+    "icon": "$media:app_icon",
+    "label": "$string:app_name"
+  }
+}

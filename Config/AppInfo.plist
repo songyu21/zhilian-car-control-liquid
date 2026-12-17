@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CheryWidgetAppGroup</key>
+	<string>$(CHERY_APP_GROUP)</string>
+	<key>DKStrictProfile</key>
+	<true/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>mqqapi</string>
+		<string>mqq</string>
+	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>用于连接已授权车辆的蓝牙钥匙。</string>
+	<key>NSBluetoothPeripheralUsageDescription</key>
+	<string>用于连接已授权车辆。</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>用于发送车辆控制指令前验证你的身份。</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>用于在首页显示车辆当前所在位置。</string>
+	<key>SupporterFeedURL</key>
+	<string>$(CHERY_SUPPORTER_FEED_URL)</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+	</array>
+</dict>
+</plist>

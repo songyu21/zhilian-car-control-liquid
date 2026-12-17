@@ -1,0 +1,28 @@
+{
+  "title": "智联车控",
+  "config": {
+    "step": {
+      "user": {
+        "title": "登录奇瑞账号",
+        "description": "使用奇瑞 App 账号。仅保存会话令牌，不保存密码。",
+        "data": {
+          "phone": "手机号",
+          "password": "密码"
+        }
+      },
+      "reauth_confirm": {
+        "title": "重新登录奇瑞账号",
+        "data": {
+          "password": "密码"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "登录失效或账号密码错误",
+      "cannot_connect": "无法连接奇瑞服务，请稍后重试"
+    },
+    "abort": {
+      "already_configured": "该账号已经添加"
+    }
+  }
+}
